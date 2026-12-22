@@ -118,7 +118,7 @@ public final class FileOps {
     public static boolean inside(File child, File parent) {
         try {
             String c = child.getCanonicalPath().toLowerCase(Locale.ROOT), p = parent.getCanonicalPath().toLowerCase(Locale.ROOT);
-            return c.equals(p) || c.startsWith(p.endsWith("/") ? p : p + "/");
+            return c.equals(p) || c.startsWith(p.endsWith(File.separator) ? p : p + File.separator);
         } catch (IOException e) { return true; }
     }
 
@@ -211,6 +211,26 @@ public final class FileOps {
         } finally { if (!ok) tmp.delete(); }
     }
 
+    /** Dışarıdan gelen adı bu telefonda kullanılabilir hale getirir. */
+    static String clean(String name) {
+        String n = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
+        return badName(n) == null ? n : "Dosya";
+    }
+
+    /** Başka uygulamadan (ör. Drive) gelen akışı klasöre yazar. Var olan dosyanın üstüne yazmaz, adı gerekirse düzeltir. */
+    public static File receive(InputStream in, File dir, String name, Progress p) throws IOException {
+        String n = clean(name);
+        p.current = n;
+        File tmp = unique(new File(dir, "." + Long.toHexString(System.nanoTime()) + PART), false); boolean ok = false;
+        try {
+            FileOutputStream out = new FileOutputStream(tmp);
+            try { pump(in, out, p); out.getFD().sync(); } finally { out.close(); }
+            File t = unique(new File(dir, n), false);
+            if (!tmp.renameTo(t)) throw new IOException("hedefe yazılamadı");
+            ok = true; return t;
+        } finally { if (!ok) tmp.delete(); }
+    }
+
     static void swap(File tmp, File t) throws IOException {
         if (tmp.renameTo(t)) return;
         // Bazı SD kartlarda var olan dosyanın üstüne adlandırma yapılamaz: eskisini kenara al.
@@ -221,7 +241,7 @@ public final class FileOps {
         throw new IOException("hedefe yazılamadı");
     }
 
-    private static void pump(InputStream in, OutputStream out, Progress p) throws IOException {
+    static void pump(InputStream in, OutputStream out, Progress p) throws IOException {
         byte[] b = new byte[256 * 1024]; int n;
         while ((n = in.read(b)) > 0) { p.check(); out.write(b, 0, n); p.done += n; }
     }
@@ -380,7 +400,63 @@ public final class FileOps {
         } finally { z.close(); }
     }
 
+    // ---------- adres ----------
+    /** Linux kabuğundaki gibi yol çözer: "~" ev klasörü, ".." üst klasör, "/" ile başlamayan yol açık klasöre göre. */
+    public static String resolve(String in, String cwd, String home) {
+        String s = in.trim();
+        if (s.equals("~") || s.startsWith("~/")) s = home + s.substring(1); else if (!s.startsWith("/")) s = cwd + "/" + s;
+        ArrayList<String> r = new ArrayList<String>();
+        for (String x : s.split("/")) {
+            if (x.isEmpty() || x.equals(".")) continue;
+            if (!x.equals("..")) r.add(x); else if (!r.isEmpty()) r.remove(r.size() - 1);
+        }
+        StringBuilder b = new StringBuilder(); for (String x : r) b.append('/').append(x);
+        return b.length() == 0 ? "/" : b.toString();
+    }
+
+    /** Ev klasörünün altındaki yolu "~" ile kısaltır. */
+    public static String tilde(String path, String home) {
+        return path.equals(home) ? "~" : path.startsWith(home + "/") ? "~" + path.substring(home.length()) : path;
+    }
+
+    /** Yazılmakta olan yolu tamamlayan klasörler; yazılan baş kısım olduğu gibi korunur. */
+    public static List<String> complete(String in, String cwd, String home, boolean hidden, int max) {
+        List<String> r = new ArrayList<String>();
+        if (in.equals("~")) { r.add("~/"); return r; }
+        int i = in.lastIndexOf('/') + 1; String head = in.substring(0, i), tail = fold(in.substring(i));
+        File[] l = new File(resolve(head.isEmpty() ? "." : head, cwd, home)).listFiles();
+        if (l == null) return r;
+        for (File f : l) {
+            String n = f.getName();
+            if (!fold(n).startsWith(tail) || n.startsWith(".") && !hidden && !tail.startsWith(".") || !f.isDirectory()) continue;
+            r.add(head + n + "/");
+        }
+        final Collator co = Collator.getInstance(new Locale("tr"));
+        Collections.sort(r, new Comparator<String>() { @Override public int compare(String a, String b) { return natural(co, a, b); } });
+        return r.size() > max ? new ArrayList<String>(r.subList(0, max)) : r;
+    }
+
+    /** ls -l biçiminde izinler, ör. "drwxr-x---". */
+    public static String mode(int m) {
+        int t = m & 0170000; StringBuilder b = new StringBuilder().append(t == 0040000 ? 'd' : t == 0120000 ? 'l' : '-');
+        for (int i = 8; i >= 0; i--) b.append((m >> i & 1) == 0 ? '-' : "xwr".charAt(i % 3));
+        return b.toString();
+    }
+
     // ---------- arama ----------
+    /** Sorguda * ya da ? varsa adın tamamı kalıba uymalı, yoksa ad sorguyu içermeli. */
+    static boolean matches(String n, String q) {
+        if (q.indexOf('*') < 0 && q.indexOf('?') < 0) return n.contains(q);
+        int i = 0, j = 0, star = -1, from = 0;
+        while (i < n.length()) {
+            if (j < q.length() && q.charAt(j) == '*') { star = j++; from = i; }
+            else if (j < q.length() && (q.charAt(j) == '?' || q.charAt(j) == n.charAt(i))) { i++; j++; }
+            else if (star >= 0) { j = star + 1; i = ++from; }
+            else return false;
+        }
+        while (j < q.length() && q.charAt(j) == '*') j++;
+        return j == q.length();
+    }
     public static void search(File dir, String q, boolean hidden, List<File> out, int max, Progress p) throws Cancelled {
         p.check();
         File[] l = dir.listFiles();
@@ -388,7 +464,7 @@ public final class FileOps {
         for (File f : l) {
             String n = f.getName();
             if (n.equals(TRASH_DIR) || (!hidden && n.startsWith("."))) continue;
-            if (fold(n).contains(q)) synchronized (out) { if (out.size() >= max) return; out.add(f); }
+            if (matches(fold(n), q)) synchronized (out) { if (out.size() >= max) return; out.add(f); }
             if (f.isDirectory() && !isLink(f)) search(f, q, hidden, out, max, p);
         }
     }

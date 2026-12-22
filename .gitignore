@@ -3,3 +3,4 @@ build/
 *.zip
 imza.jks
 imza.parola
+client_secret*.json

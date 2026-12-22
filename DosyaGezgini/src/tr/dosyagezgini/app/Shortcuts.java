@@ -13,7 +13,7 @@ final class Shortcuts {
         try {
             if (Build.VERSION.SDK_INT < 26) {
                 c.sendBroadcast(new Intent("com.android.launcher.action.INSTALL_SHORTCUT").putExtra(Intent.EXTRA_SHORTCUT_INTENT, i)
-                    .putExtra(Intent.EXTRA_SHORTCUT_NAME, name).putExtra(Intent.EXTRA_SHORTCUT_ICON, icon(c, 48, 48, 0)));
+                    .putExtra(Intent.EXTRA_SHORTCUT_NAME, name).putExtra(Intent.EXTRA_SHORTCUT_ICON, icon(c, path, 48, 48, 0)));
                 return null;
             }
             Object m = c.getSystemService("shortcut");
@@ -21,7 +21,7 @@ final class Shortcuts {
                 bc = Class.forName("android.content.pm.ShortcutInfo$Builder");
             if (m == null || !(Boolean) mc.getMethod("isRequestPinShortcutSupported").invoke(m)) return "Ana ekran uygulaman kısayol eklemeyi desteklemiyor.";
             // Uyarlanabilir simge: 108 dp tuval, içerik ortadaki güvenli alanda.
-            Icon ic = (Icon) Icon.class.getMethod("createWithAdaptiveBitmap", Bitmap.class).invoke(null, icon(c, 108, 54, 0xFFEEF2F7));
+            Icon ic = (Icon) Icon.class.getMethod("createWithAdaptiveBitmap", Bitmap.class).invoke(null, icon(c, path, 108, 54, 0xFFEEF2F7));
             Object b = bc.getConstructor(Context.class, String.class).newInstance(c, path + "|" + name);
             bc.getMethod("setShortLabel", CharSequence.class).invoke(b, name);
             bc.getMethod("setLongLabel", CharSequence.class).invoke(b, name);
@@ -35,12 +35,12 @@ final class Shortcuts {
         }
     }
 
-    private static Bitmap icon(Context c, int size, int folder, int back) {
+    private static Bitmap icon(Context c, String path, int size, int folder, int back) {
         float d = c.getResources().getDisplayMetrics().density;
         int s = Math.round(size * d), f = Math.round(folder * d), o = (s - f) / 2;
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888); Canvas k = new Canvas(b);
         k.drawColor(back);
-        Drawable x = c.getDrawable(R.drawable.folder); x.setBounds(o, o, o + f, o + f); x.draw(k);
+        Drawable x = new Ui.FolderIcon(Cfg.folder(c, path)); x.setBounds(o, o, o + f, o + f); x.draw(k);
         return b;
     }
 }

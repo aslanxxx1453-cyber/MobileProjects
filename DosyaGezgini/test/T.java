@@ -24,6 +24,19 @@ public class T { static int n; static void ok(boolean b,String m){ if(!b) throw 
   p=new FileOps.Progress(); byte[] big=new byte[3000000]; Files.write(new File(A,"big").toPath(),big); p.cancelled=true; try{FileOps.transfer(Arrays.asList(new File(A,"big")),B,false,c(1),p);ok(false,"c");}catch(IOException e){} 
   for(String s:B.list()) ok(!s.endsWith(".dgpart"),"left");
   p=new FileOps.Progress(); List<File> o=new ArrayList<>(); w(new File(A,"IĞDIR Şarkı.mp3"),""); FileOps.search(R,FileOps.fold("ığdır sarki"),false,o,9,p); ok(o.size()==1,"search");
+  o.clear(); FileOps.search(R,FileOps.fold("*.MP3"),false,o,9,p); ok(o.size()==1,"glob"); o.clear(); FileOps.search(R,FileOps.fold("?ğdır*mp"),false,o,9,p); ok(o.isEmpty(),"glob whole"); FileOps.search(R,"*a*k*3",false,o,9,p); ok(o.size()==1,"glob multi");
+  File V=new File(R,"bulut"); V.mkdirs(); p=new FileOps.Progress(); FileOps.receive(new ByteArrayInputStream("bir".getBytes()),V,"a/b: ş.txt",p); FileOps.receive(new ByteArrayInputStream("iki".getBytes()),V,"a/b: ş.txt",p); FileOps.receive(new ByteArrayInputStream(new byte[0]),V,"..",p);
+  ok(r(new File(V,"a_b_ ş.txt")).equals("bir")&&r(new File(V,"a_b_ ş (2).txt")).equals("iki")&&new File(V,"Dosya").exists()&&V.list().length==3,"receive "+Arrays.toString(V.list()));
+  try{FileOps.receive(new InputStream(){int i;public int read()throws IOException{if(i++>5)throw new IOException("koptu");return 1;}public int read(byte[] b,int o1,int l1)throws IOException{return b[0]=(byte)read();}},V,"yarim",p);ok(false,"r");}catch(IOException e){} ok(V.list().length==3,"receive partial");
+  // adres
+  String H="/storage/emulated/0"; ok(FileOps.resolve("~",H+"/a",H).equals(H)&&FileOps.resolve("~/PC/",H,H).equals(H+"/PC"),"tilde"); ok(FileOps.resolve("../b/./c",H+"/a",H).equals(H+"/b/c"),"dotdot"); ok(FileOps.resolve("/../..",H,H).equals("/")&&FileOps.resolve("//x//y",H,H).equals("/x/y"),"root");
+  ok(FileOps.tilde(H+"/a",H).equals("~/a")&&FileOps.tilde(H,H).equals("~")&&FileOps.tilde(H+"0",H).equals(H+"0"),"tilde back");
+  File K=new File(R,"tab"); new File(K,"Şarkılar").mkdirs(); new File(K,"Sanat").mkdirs(); new File(K,".gizli").mkdirs(); w(new File(K,"sa.txt"),""); String k=K.getPath().replace(File.separatorChar,'/');
+  ok(FileOps.complete("sa",k,k,false,9).equals(Arrays.asList("Sanat/","Şarkılar/")),"complete"); ok(FileOps.complete("~/",k,k,false,9).size()==2&&FileOps.complete("~/.",k,k,false,9).equals(Arrays.asList("~/.gizli/")),"complete hidden"); ok(FileOps.complete("yok/",k,k,false,9).isEmpty()&&FileOps.complete("",k,k,true,1).size()==1,"complete none");
+  ok(FileOps.mode(0040750).equals("drwxr-x---")&&FileOps.mode(0100644).equals("-rw-r--r--")&&FileOps.mode(0120777).equals("lrwxrwxrwx"),"mode");
+  // düzen listesi
+  List<String> all=Arrays.asList("a","b","c"); ok(Order.shown(Order.parse(null,all,null)).equals(all)&&Order.shown(Order.parse(null,all,Arrays.asList("c","x"))).equals(Arrays.asList("c")),"order first");
+  Map<String,Boolean> om=Order.parse("c\n-a\nsilinmis\n",all,null); ok(Order.shown(om).equals(Arrays.asList("c","b"))&&Order.format(om).equals("c\n-a\nb"),"order saved"); ok(Order.paths("/a\n/b c\n    ").equals(Arrays.asList("/a","/b c"))&&Order.paths("").isEmpty(),"paths"); ok(!Order.parse("c",all,Arrays.asList("a")).get("b"),"order new hidden");
   java.text.Collator co=java.text.Collator.getInstance(new Locale("tr")); String[] a={"Dosya 10","dosya 2","Çay","Can","Dosya 02b"}; Arrays.sort(a,(q,v)->FileOps.natural(co,q,v)); System.out.println(Arrays.toString(a));
   File q=new File(A,"abc"); w(q,"1"); ok(FileOps.rename(q,new File(A,"ABC"))&&new File(A,"ABC").exists(),"case"); w(q,"2"); ok(!FileOps.rename(q,new File(A,"big")),"nooverwrite");
   ok(FileOps.badName("a/b")!=null&&FileOps.badName("ok")==null,"bad"); System.out.println(FileOps.size(1536)+" "+FileOps.size(5L<<30)); FileOps.deleteTree(R,new FileOps.Progress()); ok(!R.exists(),"del"); System.out.println(n+" OK"); } }

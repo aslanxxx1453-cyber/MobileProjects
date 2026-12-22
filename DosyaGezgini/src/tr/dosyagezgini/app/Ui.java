@@ -10,20 +10,34 @@ import android.widget.*;
 
 /** Renkler ve küçük arayüz yardımcıları. */
 final class Ui {
-    final Activity a; final boolean dark; final float d;
-    final int bg, panel, line, text, dim, accent, sel;
+    final Activity a; final boolean dark; final float d, z, tall;
+    final int bg, panel, line, text, dim, accent, onAccent, sel;
 
     Ui(Activity a) {
         this.a = a;
         dark = isDark(a);
-        d = a.getResources().getDisplayMetrics().density;
-        bg = dark ? 0xFF1B1D21 : 0xFFEEF2F7;
-        panel = dark ? 0xFF25282D : 0xFFFFFFFF;
-        line = dark ? 0xFF383C43 : 0xFFD9DFE7;
-        text = dark ? 0xFFECEEF1 : 0xFF1C2430;
-        dim = dark ? 0xFFA3AAB5 : 0xFF5C6878;
-        accent = dark ? 0xFF7AB8FF : 0xFF1565C0;
-        sel = dark ? 0xFF2F4865 : 0xFFD3E6FB;
+        z = Cfg.zoom(a); d = a.getResources().getDisplayMetrics().density * z;
+        tall = Math.max(1, a.getResources().getConfiguration().fontScale); // telefonun büyük yazı ayarında satırlar da uzasın
+        boolean hc = Cfg.on(a, "kontrast");
+        bg = dark ? hc ? 0xFF000000 : 0xFF1B1D21 : 0xFFEEF2F7;
+        panel = dark ? hc ? 0xFF0B0C0E : 0xFF25282D : 0xFFFFFFFF;
+        line = dark ? hc ? 0xFF8A919C : 0xFF383C43 : hc ? 0xFF5C6878 : 0xFFD9DFE7;
+        text = dark ? hc ? 0xFFFFFFFF : 0xFFECEEF1 : hc ? 0xFF000000 : 0xFF1C2430;
+        dim = dark ? hc ? 0xFFDDE1E7 : 0xFFA3AAB5 : hc ? 0xFF2A323D : 0xFF5C6878;
+        accent = (dark ? Cfg.DARK : Cfg.LIGHT)[Cfg.accent(a)]; onAccent = dark ? 0xFF10202E : 0xFFFFFFFF;
+        sel = mix(accent, panel, dark ? .30f : .18f);
+    }
+
+    static int mix(int a, int b, float t) {
+        return Color.rgb(Math.round(Color.red(a) * t + Color.red(b) * (1 - t)), Math.round(Color.green(a) * t + Color.green(b) * (1 - t)), Math.round(Color.blue(a) * t + Color.blue(b) * (1 - t)));
+    }
+
+    /** onCreate içinde super'den önce çağrılır. */
+    static void theme(Activity a) {
+        int[] l = {R.style.L0, R.style.L1, R.style.L2, R.style.L3, R.style.L4, R.style.L5, R.style.L6}, k = {R.style.D0, R.style.D1, R.style.D2, R.style.D3, R.style.D4, R.style.D5, R.style.D6};
+        boolean dark = isDark(a);
+        a.setTheme(dark ? R.style.Dark : R.style.Light);
+        a.getTheme().applyStyle((dark ? k : l)[Cfg.accent(a)], true);
     }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("ayar", 0); }
@@ -54,6 +68,11 @@ final class Ui {
         return x;
     }
 
+    /** Boyut ayarıyla büyüyen 24 dp düğme simgesi. */
+    Drawable sized(int res, int color) {
+        LayerDrawable l = new LayerDrawable(new Drawable[]{icon(res, color)}); l.setLayerSize(0, dp(24), dp(24)); return l;
+    }
+
     GradientDrawable round(int color, float r, int stroke) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color); g.setCornerRadius(dp(r));
@@ -67,14 +86,14 @@ final class Ui {
 
     TextView label(String s, float sp, int color) {
         TextView t = new TextView(a);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
+        t.setText(s); t.setTextSize(sp * z); t.setTextColor(color);
         t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return t;
     }
 
     ImageButton button(int res, String desc, View.OnClickListener l) {
         ImageButton b = new ImageButton(a);
-        b.setImageDrawable(icon(res, text));
+        b.setImageDrawable(sized(res, text));
         b.setBackground(ripple(null));
         b.setContentDescription(desc);
         b.setScaleType(ImageView.ScaleType.CENTER);
@@ -91,6 +110,23 @@ final class Ui {
     static LinearLayout.LayoutParams lp(int w, int h, float g) { return new LinearLayout.LayoutParams(w, h, g); }
 
     void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
+
+    /** Rengi seçilebilen klasör simgesi (res/drawable/folder ile aynı biçim). */
+    static final class FolderIcon extends Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path path = new Path(); private final int color; private int alpha = 255;
+        FolderIcon(int color) { this.color = color; }
+        @Override public void draw(Canvas c) {
+            Rect b = getBounds(); float s = Math.min(b.width(), b.height()) / 48f;
+            c.save(); c.translate(b.left + (b.width() - 48 * s) / 2, b.top + (b.height() - 48 * s) / 2); c.scale(s, s);
+            p.setColor(mix(color, 0xFF000000, .8f)); p.setAlpha(alpha);
+            path.reset(); path.moveTo(4, 11); path.lineTo(6, 8); path.lineTo(20, 8); path.lineTo(24, 12); path.lineTo(42, 12); path.lineTo(44, 14); path.lineTo(44, 30); path.lineTo(4, 30); path.close(); c.drawPath(path, p);
+            p.setColor(color); p.setAlpha(alpha); c.drawRoundRect(4, 17, 44, 40, 2, 2, p);
+            c.restore();
+        }
+        @Override public void setAlpha(int a) { alpha = a; invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter f) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
 
     /** Dosya türünü renk ve uzantı yazısıyla gösteren sayfa simgesi. */
     static final class FileIcon extends Drawable {

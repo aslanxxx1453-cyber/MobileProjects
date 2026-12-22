@@ -3,13 +3,32 @@
     <style name="Light" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#1565C0</item>
         <item name="android:colorPrimary">#1565C0</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="android:windowBackground">@color/bg_light</item>
     </style>
+    <!-- Büyük harfe çevirme kapalı: telefon dili Türkçe değilse "Sil" yazısı "SIL" oluyor -->
+    <style name="DialogButton" parent="android:Widget.Material.Button.Borderless.Colored"><item name="android:minWidth">64dp</item><item name="android:textAllCaps">false</item></style>
     <style name="Dark" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorAccent">#7AB8FF</item>
         <item name="android:colorPrimary">#7AB8FF</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
         <item name="android:windowBackground">@color/bg_dark</item>
     </style>
+    <!-- Vurgu renkleri: Cfg.LIGHT ve Cfg.DARK ile aynı sırada -->
+    <style name="L0"><item name="android:colorAccent">#1565C0</item></style>
+    <style name="L1"><item name="android:colorAccent">#2E7D32</item></style>
+    <style name="L2"><item name="android:colorAccent">#00796B</item></style>
+    <style name="L3"><item name="android:colorAccent">#6A3FB5</item></style>
+    <style name="L4"><item name="android:colorAccent">#C2185B</item></style>
+    <style name="L5"><item name="android:colorAccent">#B84A00</item></style>
+    <style name="L6"><item name="android:colorAccent">#455A64</item></style>
+    <style name="D0"><item name="android:colorAccent">#7AB8FF</item></style>
+    <style name="D1"><item name="android:colorAccent">#81C784</item></style>
+    <style name="D2"><item name="android:colorAccent">#4DB6AC</item></style>
+    <style name="D3"><item name="android:colorAccent">#B39DDB</item></style>
+    <style name="D4"><item name="android:colorAccent">#F48FB1</item></style>
+    <style name="D5"><item name="android:colorAccent">#FFB74D</item></style>
+    <style name="D6"><item name="android:colorAccent">#B0BEC5</item></style>
     <color name="bg_light">#EEF2F7</color>
     <color name="bg_dark">#1B1D21</color>
     <color name="ic_bg">#1565C0</color>

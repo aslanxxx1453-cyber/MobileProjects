@@ -19,7 +19,7 @@ public class EditorActivity extends Activity {
     private boolean dirty, crlf; private String cs = "UTF-8"; private byte[] bom = new byte[0];
 
     @Override protected void onCreate(Bundle b) {
-        setTheme(Ui.isDark(this) ? R.style.Dark : R.style.Light);
+        Ui.theme(this);
         super.onCreate(b);
         ui = new Ui(this); ui.bars();
         String path = getIntent().getStringExtra("path");
@@ -36,7 +36,7 @@ public class EditorActivity extends Activity {
         edit = new EditText(this);
         edit.setSaveEnabled(false); // büyük metin durum paketine sığmaz
         edit.setGravity(Gravity.TOP | Gravity.START);
-        edit.setTextSize(15); edit.setTextColor(ui.text);
+        edit.setTextSize(15 * ui.z); edit.setTextColor(ui.text);
         edit.setTypeface(android.graphics.Typeface.MONOSPACE);
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         edit.setBackgroundColor(ui.panel);
