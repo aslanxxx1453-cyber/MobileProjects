@@ -1,0 +1,5 @@
+build/
+*.apk
+*.zip
+imza.jks
+imza.parola
